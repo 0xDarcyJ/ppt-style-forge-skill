@@ -14,6 +14,8 @@
 
 ## P1 — strongly recommended
 
+- Preflight passes against `references/layout-contracts.json`; no required fields are missing.
+- Copy fits the compiled placeholder capacity estimates, or the overflow is intentionally accepted and visually verified.
 - Template family matches communication mode: report/dense vs live/keynote.
 - One idea per slide; split density instead of shrinking type.
 - Chart slides are uncluttered and use brand palette deliberately.
@@ -25,3 +27,6 @@
 - Render the full deck to images or inspect in the canonical renderer.
 - Check overlaps, overflow, footer collisions, bad wrapping, and alignment.
 - Complete at least one fix-and-verify cycle before delivery.
+
+See `references/qa-rubric.md` for the visual QA severity rubric used by the
+design-compiler repair loop.

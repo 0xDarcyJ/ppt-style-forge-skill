@@ -1,6 +1,6 @@
 ---
 name: <brand>-ppt-style
-description: Generate <brand>-native PowerPoint decks from supplied templates and brand guidance.
+description: Generate <brand>-native PowerPoint decks from bundled templates, layout contracts, and brand guidance.
 platforms: [linux, macos, windows]
 ---
 
@@ -9,26 +9,62 @@ platforms: [linux, macos, windows]
 ## Source of truth
 
 - `templates/` contains the actual PowerPoint source templates.
-- `references/style-analysis.md` captures brand rules from the template XML and brand guidance.
+- `references/layout-contracts.json` is compiled from the template's layouts and placeholders.
+- `references/archetypes.json` maps slide intents to real named layouts.
+- `references/style-analysis.md` captures brand rules from template XML and brand guidance.
 - `references/layouts.md` maps slide purposes to named PowerPoint layouts.
 - `references/components.md` defines reusable PPT-native components.
-- `references/quality-checklist.md` defines P0/P1/P2 checks.
+- `references/quality-checklist.md` and `qa-rubric.md` define mechanical and visual gates.
+
+## Directory tree
+
+```text
+<brand>-ppt-style/
+├── SKILL.md
+├── manifest.json
+├── templates/
+│   └── source.pptx
+├── references/
+│   ├── layout-contracts.json
+│   ├── archetypes.json
+│   ├── qa-rubric.md
+│   ├── qa-rubric.json
+│   ├── design-compiler.md
+│   ├── style-analysis.md
+│   ├── layouts.md
+│   ├── components.md
+│   ├── quality-checklist.md
+│   └── color-tokens.json
+├── scripts/
+│   ├── pptx_io.py
+│   ├── extract_pptx_inventory.py
+│   ├── compile_contracts.py
+│   ├── preflight.py
+│   ├── generate_deck.py
+│   ├── validate_deck.py
+│   ├── render_qa.py
+│   └── repair_loop.py
+├── examples/
+│   └── sample-deck-spec.json
+└── assets/
+```
 
 ## Non-negotiables
 
-1. Start from a supplied `.pptx` template.
-2. Use named layouts and placeholders.
+1. Start from the bundled `.pptx` template.
+2. Use named layouts/placeholders or mapped archetypes.
 3. Preserve master, theme, footer, logos, and brand assets.
 4. Do not freehand deck geometry unless a documented diagram grid is explicitly required.
-5. Validate structure and render visually before delivery.
+5. Preflight, validate structure, and render visually before delivery.
+6. Do not share or publish the skill unless redistribution of the bundled template, fonts, brand assets, and proprietary materials is approved.
 
 ## Workflow
 
-1. Inventory templates: `python3 scripts/extract_pptx_inventory.py templates/source.pptx`
-2. Extract theme tokens (from the inventory output).
-3. Build layout lock (prose) — and its structured form, a `deck-spec.yaml`.
-4. Author the deck-spec (see `examples/deck-spec.example.yaml` for the schema).
-5. Generate: `python3 scripts/generate_deck.py deck-spec.yaml --template templates/source.pptx`
-6. Validate: `python3 scripts/validate_deck.py out/deck.pptx --spec deck-spec.yaml --template templates/source.pptx`
-7. Render/inspect/fix: `python3 scripts/render_qa.py out/deck.pptx`
-8. Package final `.pptx`.
+1. Pick archetypes/layouts from `references/archetypes.json` and `layout-contracts.json`.
+2. Author a deck-spec in `examples/` with `slides[].archetype` or `slides[].layout`.
+3. Preflight and resolve: `python3 scripts/preflight.py examples/deck-spec.json --contracts references/layout-contracts.json --archetypes references/archetypes.json`
+4. Generate: `python3 scripts/generate_deck.py examples/deck-spec.resolved.json --template templates/source.pptx --out out/deck.pptx`
+5. Validate: `python3 scripts/validate_deck.py out/deck.pptx --spec examples/deck-spec.resolved.json --template templates/source.pptx`
+6. Render/inspect/fix: `python3 scripts/render_qa.py out/deck.pptx`
+7. Diagnose failures: `python3 scripts/repair_loop.py examples/deck-spec.json --template templates/source.pptx`
+8. Iterate by editing the deck-spec and rerunning the loop.

@@ -1,0 +1,27 @@
+{
+  "template": "templates/source.pptx",
+  "slide_size": [13.333, 7.5],
+  "layouts": {
+    "Title Slide": {
+      "part": "ppt/slideLayouts/slideLayout1.xml",
+      "placeholders": [
+        {
+          "key": "ctrTitle",
+          "idx": "",
+          "type": "ctrTitle",
+          "required": true,
+          "fillable": true,
+          "consumable": true,
+          "box_in": [0.75, 2.33, 8.5, 1.608],
+          "capacity": {
+            "chars": 96,
+            "lines": 3,
+            "chars_per_line": 32
+          },
+          "capacity_basis": "geometry-estimate",
+          "aliases": ["ctrTitle", "ctitle", "idx0"]
+        }
+      ]
+    }
+  }
+}
