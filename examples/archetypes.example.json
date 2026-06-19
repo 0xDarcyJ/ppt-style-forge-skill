@@ -1,0 +1,32 @@
+{
+  "template": "templates/source.pptx",
+  "archetypes": {
+    "cover": {
+      "layout": "Title Slide",
+      "description": "Opening slide with title and subtitle.",
+      "fields": {
+        "ctrTitle": {
+          "type": "ctrTitle",
+          "idx": "",
+          "required": true,
+          "capacity": {
+            "chars": 96,
+            "lines": 3,
+            "chars_per_line": 32
+          }
+        },
+        "subTitle": {
+          "type": "subTitle",
+          "idx": "1",
+          "required": true,
+          "capacity": {
+            "chars": 160,
+            "lines": 4,
+            "chars_per_line": 40
+          }
+        }
+      }
+    }
+  },
+  "_unmapped": ["quote", "closing"]
+}

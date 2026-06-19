@@ -1,0 +1,77 @@
+{
+  "version": "0.3.0",
+  "checks": [
+    {
+      "id": "VQA-P0-01",
+      "severity": "P0",
+      "category": "overlap",
+      "check": "Text or media does not overlap another element, footer, logo, or page edge."
+    },
+    {
+      "id": "VQA-P0-02",
+      "severity": "P0",
+      "category": "overflow",
+      "check": "Text is not clipped and does not visibly overflow its placeholder."
+    },
+    {
+      "id": "VQA-P0-03",
+      "severity": "P0",
+      "category": "required-content",
+      "check": "Required title/body content is present and no template sample text remains."
+    },
+    {
+      "id": "VQA-P0-04",
+      "severity": "P0",
+      "category": "identity",
+      "check": "Footer, legal line, logo, and slide number are present once and unobstructed."
+    },
+    {
+      "id": "VQA-P0-05",
+      "severity": "P0",
+      "category": "brand",
+      "check": "No default Office colours or non-brand direct formatting are visible."
+    },
+    {
+      "id": "VQA-P0-06",
+      "severity": "P0",
+      "category": "media",
+      "check": "Chart, table, picture, and icon placeholders render with real content."
+    },
+    {
+      "id": "VQA-P1-01",
+      "severity": "P1",
+      "category": "fit",
+      "check": "Rendered copy fits the compiled layout capacity estimate without crowding."
+    },
+    {
+      "id": "VQA-P1-02",
+      "severity": "P1",
+      "category": "wrapping",
+      "check": "Wrapped titles and bullets do not collide with rules, bands, subtitles, or icons."
+    },
+    {
+      "id": "VQA-P1-03",
+      "severity": "P1",
+      "category": "density",
+      "check": "Dense slides are split before type is shrunk or spacing is compressed."
+    },
+    {
+      "id": "VQA-P1-04",
+      "severity": "P1",
+      "category": "contrast",
+      "check": "Text and chart labels have sufficient contrast against the actual background."
+    },
+    {
+      "id": "VQA-P2-01",
+      "severity": "P2",
+      "category": "alignment",
+      "check": "Comparable elements align consistently across slides."
+    },
+    {
+      "id": "VQA-P2-02",
+      "severity": "P2",
+      "category": "copy",
+      "check": "Redundant words are removed after fit is clean."
+    }
+  ]
+}

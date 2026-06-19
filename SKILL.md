@@ -1,7 +1,7 @@
 ---
 name: ppt-style-forge
-description: Build a reusable PowerPoint style-generation skill from a PPT template plus brand book/guidance. Extracts template layouts/theme, derives brand rules, writes validators, packages assets, and enforces visual QA.
-version: 0.2.0
+description: Compile a self-contained PowerPoint brand skill from a PPT template plus brand book/guidance. Bundles runtime scripts, layout contracts, archetypes, preflight, visual QA rubric, and repair-loop diagnostics.
+version: 0.3.0
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos, windows]
@@ -13,13 +13,21 @@ metadata:
 
 # PPT Style Forge
 
-Use this skill when the user asks to turn a **PowerPoint template, brand book, brand guidance site, or design-system deck** into a reusable PPT generation style skill.
+Use this skill when the user asks to turn a **PowerPoint template, brand book,
+brand guidance site, or design-system deck** into a reusable PPT generation
+style skill.
 
-The output is a new skill directory that can generate brand-native decks from the supplied template. The goal is not a pretty one-off deck; the goal is a repeatable, validated workflow.
+The output is a new, self-contained brand skill directory. It is not a one-off
+deck. The compiled skill bundles the PowerPoint runtime scripts, the source
+template, reference skeletons, and the v0.3 design-compiler layer needed to
+author, preflight, generate, validate, render, and repair brand-native decks.
 
 ## Core principle
 
-**Do not recreate the brand from memory.** Start from the actual `.pptx` template, then extract and preserve its masters, layouts, placeholders, theme, footer/logo bands, fonts, colours, and built-in assets. Brand guidance calibrates the rules; the PowerPoint file supplies the mechanical truth.
+**Do not recreate the brand from memory.** Start from the actual `.pptx`
+template, then extract and preserve its masters, layouts, placeholders, theme,
+footer/logo bands, fonts, colours, and built-in assets. Brand guidance calibrates
+the rules; the PowerPoint file supplies the mechanical truth.
 
 ## When to use
 
@@ -34,13 +42,61 @@ The output is a new skill directory that can generate brand-native decks from th
 2. Brand book / PDF / guidance URLs.
 3. Reference decks or screenshots, if available.
 4. Intended deck types and audience.
-5. Known hard rules: colours, fonts, logo/footer usage, chart/icon rules, accessibility, legal text.
+5. Known hard rules: colours, fonts, logo/footer usage, chart/icon rules,
+   accessibility, legal text.
 
 ## Required workflow
 
+### 0. Compile the brand skill
+
+Run the forge compiler against the source template:
+
+```bash
+python3 scripts/compile_skill.py templates/source.pptx --brand "Brand Name" --out out/skills
+```
+
+The compiler creates `<brand>-ppt-style/` and bundles its own runtime:
+
+```text
+<brand>-ppt-style/
+├── SKILL.md
+├── manifest.json
+├── templates/
+│   └── source.pptx
+├── references/
+│   ├── layout-contracts.json
+│   ├── archetypes.json
+│   ├── qa-rubric.md
+│   ├── qa-rubric.json
+│   ├── design-compiler.md
+│   ├── style-analysis.md
+│   ├── layouts.md
+│   ├── components.md
+│   ├── quality-checklist.md
+│   └── color-tokens.json
+├── scripts/
+│   ├── compile_contracts.py
+│   ├── preflight.py
+│   ├── repair_loop.py
+│   ├── generate_deck.py
+│   ├── validate_deck.py
+│   ├── render_qa.py
+│   ├── extract_pptx_inventory.py
+│   └── pptx_io.py
+├── examples/
+└── assets/
+```
+
+After this step, work inside the compiled skill. It must not depend on the
+parent forge checkout.
+
+The compiled skill embeds the source template. Do not share, publish, or
+redistribute it unless the user owns or explicitly approves redistribution of
+the template, fonts, brand assets, and any bundled proprietary materials.
+
 ### 1. Inventory every template
 
-Run:
+Inside the compiled skill, run:
 
 ```bash
 python3 scripts/extract_pptx_inventory.py templates/source.pptx > references/template-inventory.txt
@@ -64,56 +120,60 @@ Read all brand guidance. Separate:
 - visual calibration from screenshots;
 - assets that are available vs merely referenced.
 
-If an official asset library is not available, do **not** pretend it is. Use no asset, or clearly label generated/custom assets as non-official.
+If an official asset library is not available, do **not** pretend it is. Use no
+asset, or clearly label generated/custom assets as non-official.
 
-### 3. Write the new skill structure
+### 3. Complete the compiled skill references
 
-Create:
+Fill in the generated skeleton files:
 
-```text
-<brand>-ppt-style/
-├── SKILL.md
-├── templates/
-├── references/
-│   ├── style-analysis.md
-│   ├── layouts.md
-│   ├── components.md
-│   ├── quality-checklist.md
-│   └── color-tokens.json
-├── scripts/
-│   ├── generate_deck.py            # producer: deck-spec -> .pptx (python-pptx)
-│   ├── validate_deck.py            # checker: 9 P0 rules vs template (stdlib)
-│   ├── render_qa.py                # visual QA: .pptx -> per-slide PNG
-│   ├── extract_pptx_inventory.py   # read-only template inventory (stdlib)
-│   └── pptx_io.py                  # shared OOXML parse helpers (stdlib)
-├── examples/
-└── assets/
-```
+- `references/style-analysis.md`
+- `references/layouts.md`
+- `references/components.md`
+- `references/quality-checklist.md`
+- `references/color-tokens.json`
+- `assets/README.md`
 
-### 4. Build a layout library
+Document exact layout names, placeholder fields, archetype choices, intended
+use, do/don't rules, and any unavailable proprietary assets.
 
-For each named layout, document:
+### 4. Author a deck-spec using layouts or archetypes
 
-- exact layout name;
-- placeholder list;
-- intended use;
-- fields the slide spec should provide;
-- do/don't notes;
-- whether pictures/charts/tables need special handling.
+For each slide, choose either:
 
-Before generation, create a **layout lock**: one line per slide mapping page → exact layout name → why → fields.
+- `layout`: an exact named PowerPoint layout from `layout-contracts.json`; or
+- `archetype`: a mapped intent from `archetypes.json`, such as `cover`,
+  `content`, `two-column`, `section`, or `closing`.
 
-The lock's structured form is a **deck-spec** (see `examples/deck-spec.example.yaml`): a list of slides, each naming a layout and the placeholder text to fill. `generate_deck.py` consumes it directly, and `validate_deck.py` checks the generated deck against it (page count, layout names). The two must stay in agreement — the deck-spec *is* the layout lock, written as data.
+The deck-spec is the layout lock: page -> archetype/layout -> fields. The
+generated skill's `preflight.py` resolves archetypes into layouts before
+generation.
 
-### 5. Generate from placeholders, not freehand geometry
+### 5. Preflight fit and resolve archetypes
 
 Run:
 
 ```bash
-python3 scripts/generate_deck.py examples/deck-spec.example.yaml --template templates/source.pptx
+python3 scripts/preflight.py examples/deck-spec.json \
+  --contracts references/layout-contracts.json \
+  --archetypes references/archetypes.json
 ```
 
-Rules (enforced by the generator; violations abort):
+Preflight fails on unknown layouts, unknown archetypes, missing required fields,
+typoed field keys, and hard capacity overflow. It writes a resolved spec that
+`generate_deck.py` consumes.
+
+### 6. Generate from placeholders, not freehand geometry
+
+Run from the compiled skill:
+
+```bash
+python3 scripts/generate_deck.py examples/deck-spec.resolved.json \
+  --template templates/source.pptx \
+  --out out/deck.pptx
+```
+
+Rules enforced by the generator:
 
 - Add fresh slides from named layouts.
 - Fill placeholders; do not duplicate populated sample slides.
@@ -121,31 +181,28 @@ Rules (enforced by the generator; violations abort):
 - Preserve masters, theme, footers, logos, and relationship parts.
 - Use manual coordinates only for genuine diagrams, and document them.
 
-### 6. Validate mechanically
-
-Validator must check at least:
-
-- slide size;
-- active slide count vs intended count;
-- theme fonts/colours;
-- named layout usage;
-- empty text/title placeholders;
-- leftover sample text;
-- table/chart data actually present;
-- banned/off-brand colours;
-- footer/logo/identity preservation.
+### 7. Validate mechanically
 
 Run:
 
 ```bash
-python3 scripts/validate_deck.py out/deck.pptx --spec examples/deck-spec.example.yaml --template templates/source.pptx
+python3 scripts/validate_deck.py out/deck.pptx \
+  --spec examples/deck-spec.resolved.json \
+  --template templates/source.pptx
 ```
 
-The checks map 1:1 to the P0 list in `references/quality-checklist.md`. Exit code is non-zero on any P0 failure; a JSON report is written next to the deck.
+The checks map to `references/quality-checklist.md`. Exit code is non-zero on
+any P0 failure; a JSON report is written next to the deck.
 
-### 7. Render and visually QA
+### 8. Render and visually QA
 
-A first render is almost never final. Convert to images or inspect in a canonical renderer and look for:
+Run:
+
+```bash
+python3 scripts/render_qa.py out/deck.pptx
+```
+
+Use `references/qa-rubric.md` and `references/qa-rubric.json` to inspect for:
 
 - overlap;
 - text overflow;
@@ -156,66 +213,93 @@ A first render is almost never final. Convert to images or inspect in a canonica
 - bad placeholder ordering;
 - leftover sample content.
 
-Run:
+`render_qa.py` uses LibreOffice (`soffice`) if present, else PowerPoint via COM
+(Windows). If no renderer is available it prints a clear notice and exits 0;
+state the limitation and continue with manual QA.
+
+### 9. Diagnose and repair by editing the spec
+
+Run the repair loop when preflight, generation, validation, or visual QA needs a
+single prioritized diagnosis:
 
 ```bash
-python3 scripts/render_qa.py out/deck.pptx
+python3 scripts/repair_loop.py examples/deck-spec.json --template templates/source.pptx
 ```
 
-`render_qa.py` uses LibreOffice (`soffice`) if present, else PowerPoint via COM (Windows). If no renderer is available it prints a clear notice and exits 0 — per the rule below, state the limitation and continue.
+The loop aggregates reports into suggested spec edits. It does not rewrite the
+deck-spec by itself. Apply the suggested edits, then rerun preflight/generate/
+validate/render. Do not hand-patch the `.pptx`.
 
-Fix and re-run validation. Do not declare success without a fix-and-verify loop unless a real renderer is unavailable; if unavailable, state the limitation.
+## Design Compiler
 
-### 8. Package for reuse
+v0.3 adds a design-compiler layer to every generated brand skill:
 
-Include:
+| Artifact | File | Role |
+|----------|------|------|
+| Layout contracts | `references/layout-contracts.json` | Machine contract for real layouts, placeholders, geometry, required fields, and soft capacity estimates. |
+| Archetypes | `references/archetypes.json` | Author-friendly slide intents mapped to real template layouts. |
+| Fit / preflight | `scripts/preflight.py` | Static check before generation; resolves archetypes and catches missing fields, typoed keys, and capacity overflow. |
+| Visual QA rubric | `references/qa-rubric.md`, `references/qa-rubric.json` | Severity-tagged human/agent visual inspection rules. |
+| Repair loop | `scripts/repair_loop.py` | Orchestrates preflight -> generate -> validate -> optional render and emits ranked suggested edits. |
 
-- source templates if redistribution is allowed;
-- scripts;
-- references;
-- examples;
-- asset manifests;
-- clear notes for unavailable/proprietary assets.
-
-Do not publish proprietary brand books, fonts, templates, or assets unless the user explicitly owns/approves publication.
+`generate_deck.py` remains the only python-pptx consumer. The compiler layer
+feeds it a resolved, generator-ready spec instead of changing the generator's
+boundary.
 
 ## Output quality bar
 
 A good generated style skill should let a future agent produce a deck that:
 
 - looks native to the supplied template;
-- passes mechanical validation;
-- has documented layout choices;
+- passes preflight and mechanical validation;
+- has documented layout and archetype choices;
 - avoids hallucinated assets;
-- can be fixed by editing a spec and regenerating, not by manually patching slides.
+- can be fixed by editing a spec and regenerating, not by manually patching
+  slides;
+- runs without the original forge repository present.
 
 ## Pitfalls
 
-- Brand book only is insufficient for pixel fidelity; the `.pptx` template is needed.
+- Brand book only is insufficient for pixel fidelity; the `.pptx` template is
+  needed.
 - Using brand colours on freehand slides is not enough.
 - Empty placeholders and sample copy are common template-generation failures.
 - Default Office chart colours often leak into decks.
-- Icon libraries are often referenced in guidance but not actually available; do not crop website screenshots as production icons.
-- Multi-column placeholder order can be wrong if inherited layout coordinates are ignored.
+- Icon libraries are often referenced in guidance but not actually available;
+  do not crop website screenshots as production icons.
+- Multi-column placeholder order can be wrong if inherited layout coordinates
+  are ignored.
+- A compiled skill that reuses parent forge scripts is not self-contained.
 
 ## Scripts quick reference
 
-| Script | Role | Deps | In → Out |
-|--------|------|------|----------|
-| `extract_pptx_inventory.py` | Read-only template inventory (human-readable) | stdlib | `.pptx` → stdout |
-| `generate_deck.py` | Producer: fill named-layout placeholders from a deck-spec | **python-pptx** | `deck-spec.yaml` + template → `.pptx` + generation-report.json |
-| `validate_deck.py` | Checker: 9 P0 rules vs template + deck-spec | stdlib | `.pptx` (+ optional template/spec) → report.json; exit≠0 on failure |
-| `render_qa.py` | Visual QA: render each slide to an image | soffice or PowerPoint/COM | `.pptx` → `slideN.png` per page |
-| `pptx_io.py` | Shared OOXML parse helpers (imported by the above) | stdlib | — |
-| `build_skill_skeleton.py` | Scaffold a new brand skill's doc skeleton | stdlib | `out_dir --brand <name>` → `<brand>-ppt-style/` |
+| Script | Role | Deps | In -> Out |
+|--------|------|------|-----------|
+| `compile_skill.py` | Compile a self-contained brand skill from a template | stdlib plus `compile_contracts.py` | `.pptx` + brand -> `<brand>-ppt-style/` |
+| `compile_contracts.py` | Build layout contracts and starter archetypes from a template | stdlib | `.pptx` -> `layout-contracts.json` + `archetypes.json` |
+| `preflight.py` | Resolve archetypes and check fields/capacity before generation | stdlib | deck-spec + contracts/archetypes -> resolved spec + report |
+| `repair_loop.py` | Run pipeline reports into prioritized suggested edits | stdlib orchestrator | deck-spec + template -> diagnosis JSON |
+| `extract_pptx_inventory.py` | Read-only template inventory | stdlib | `.pptx` -> stdout |
+| `generate_deck.py` | Producer: fill named-layout placeholders from a resolved deck-spec | **python-pptx** | resolved deck-spec + template -> `.pptx` + generation report |
+| `validate_deck.py` | Checker: P0 rules vs template + deck-spec | stdlib | `.pptx` (+ optional template/spec) -> report JSON; exit!=0 on failure |
+| `render_qa.py` | Visual QA: render each slide to an image | soffice or PowerPoint/COM | `.pptx` -> `slideN.png` per page |
+| `pptx_io.py` | Shared OOXML parse helpers | stdlib | imported by scripts |
+| `build_skill_skeleton.py` | Compatibility entrypoint for older scaffold command | stdlib | delegates to the compiler/scaffold path |
 
-Typical loop (steps 1, 5, 6, 7):
+Typical forge command:
 
 ```bash
-python3 scripts/extract_pptx_inventory.py templates/source.pptx > references/template-inventory.txt
-# ...author deck-spec.yaml using the inventory...
-python3 scripts/generate_deck.py deck-spec.yaml --template templates/source.pptx
-python3 scripts/validate_deck.py out/deck.pptx --spec deck-spec.yaml --template templates/source.pptx
+python3 scripts/compile_skill.py templates/source.pptx --brand "Brand Name" --out out/skills
+```
+
+Typical compiled-skill loop:
+
+```bash
+python3 scripts/preflight.py examples/deck-spec.json \
+  --contracts references/layout-contracts.json \
+  --archetypes references/archetypes.json
+python3 scripts/generate_deck.py examples/deck-spec.resolved.json --template templates/source.pptx --out out/deck.pptx
+python3 scripts/validate_deck.py out/deck.pptx --spec examples/deck-spec.resolved.json --template templates/source.pptx
 python3 scripts/render_qa.py out/deck.pptx
 ```
 
@@ -223,5 +307,7 @@ python3 scripts/render_qa.py out/deck.pptx
 
 - `references/brand-extraction.md`
 - `references/ppt-template-analysis.md`
+- `references/design-compiler.md`
 - `references/quality-checklist.md`
+- `references/qa-rubric.md`
 - `templates/generated-skill-outline.md`
