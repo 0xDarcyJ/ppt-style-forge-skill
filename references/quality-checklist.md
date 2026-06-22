@@ -15,6 +15,10 @@
 ## P1 — strongly recommended
 
 - Preflight passes against `references/layout-contracts.json`; no required fields are missing.
+- Layout safety rules in `references/layout-safety-contracts.json` are reviewed for footer/logo clearance and low-margin layouts.
+- Freeform diagrams use slots from `references/grid-layout-contracts.json` instead of ad hoc coordinates.
+- Layout choice is checked against `references/template-profile.json`; guidance-only, blank, and locked-brand-visual layouts are not used as normal content slides.
+- Body placeholder fields do not contain blank paragraphs (`\n\n`) that would render as empty bullets or abnormal vertical gaps.
 - Copy fits the compiled placeholder capacity estimates, or the overflow is intentionally accepted and visually verified.
 - Template family matches communication mode: report/dense vs live/keynote.
 - One idea per slide; split density instead of shrinking type.
@@ -26,6 +30,8 @@
 
 - Render the full deck to images or inspect in the canonical renderer.
 - Check overlaps, overflow, footer collisions, bad wrapping, and alignment.
+- Create a brand-expression evaluation scaffold with
+  `scripts/evaluate_brand_expression.py` and record evidence for low scores.
 - Complete at least one fix-and-verify cycle before delivery.
 
 See `references/qa-rubric.md` for the visual QA severity rubric used by the

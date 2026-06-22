@@ -1,0 +1,63 @@
+{
+  "contract_type": "brand-expression-rubric",
+  "version": "0.4.0",
+  "principle": "Brand design language is the primary source of aesthetic judgment; portable design priors may only improve gaps that the brand template does not answer.",
+  "scoring": {
+    "scale": {
+      "min": 1,
+      "max": 5
+    },
+    "meaning": {
+      "1": "breaks or ignores the brand expression",
+      "2": "technically usable but generic or weakly branded",
+      "3": "brand-compliant and clear",
+      "4": "strong brand expression with deliberate content and visual choices",
+      "5": "excellent brand-native presentation expression; content, layout, imagery, and rhythm reinforce each other"
+    }
+  },
+  "dimensions": [
+    {
+      "id": "brand_consistency",
+      "name": "Brand consistency",
+      "question": "Does the deck obey the template's fonts, colours, identity layer, spacing, image ratios, and safe regions?",
+      "evidence": ["layout names", "template profile", "validation report", "rendered slide images"]
+    },
+    {
+      "id": "brand_distinctiveness",
+      "name": "Brand distinctiveness",
+      "question": "Does the deck feel like this brand's own presentation language rather than a generic consulting deck?",
+      "evidence": ["recurring brand composition patterns", "title tone", "colour-block usage", "footer/logo treatment"]
+    },
+    {
+      "id": "language_design",
+      "name": "Language design",
+      "question": "Are titles, bullets, and labels shaped as presentation language rather than raw notes or report prose?",
+      "evidence": ["title phrasing", "bullet length", "parallel structure", "one-idea-per-slide discipline"]
+    },
+    {
+      "id": "image_text_relationship",
+      "name": "Image-text relationship",
+      "question": "Do images contribute to the slide's meaning and hierarchy instead of merely filling a picture placeholder?",
+      "evidence": ["image role", "crop/aspect fit", "text-image hierarchy", "caption or implication clarity"]
+    },
+    {
+      "id": "information_rhythm",
+      "name": "Information rhythm",
+      "question": "Does the deck alternate density, emphasis, and page purpose in a way that supports the story?",
+      "evidence": ["slide sequence", "layout role sequence", "text density", "visual emphasis changes"]
+    },
+    {
+      "id": "editability_reuse",
+      "name": "Editability and reuse",
+      "question": "Is the result still a reusable, editable brand skill output rather than a one-off visual trick?",
+      "evidence": ["placeholder usage", "native text/media objects", "generation report", "template profile"]
+    }
+  ],
+  "review_policy": {
+    "default_status": "NEEDS_REVIEW",
+    "automatic_scores": false,
+    "required_evidence_per_dimension": 1,
+    "minimum_success_score": 4,
+    "brand_first": true
+  }
+}

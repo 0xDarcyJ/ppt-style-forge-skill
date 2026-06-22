@@ -1,6 +1,6 @@
 # Design Compiler
 
-v0.3 turns ppt-style-forge into a compiler for self-contained brand skills. The
+v0.4 turns ppt-style-forge into a compiler for self-contained brand skills. The
 forge output is not a deck; it is a new skill directory that bundles runtime
 scripts plus a design-compiler layer.
 
@@ -49,38 +49,120 @@ to the mapped `layout` before generation.
 Unmapped patterns are listed under `_unmapped` so a human can decide whether the
 template supports them.
 
-## Layer 3: Fit / Preflight
+## Layer 3: Layout Safety Contracts
+
+`references/layout-safety-contracts.json` records the brand-safe vertical
+contract for each layout:
+
+- `identity_band`: footer/date/slide-number placeholders and their top/bottom.
+- `sample_slides`: active template sample slides using the layout, if present.
+- `content_safety`: declared content bottom, bottom limit, bottom margin,
+  measurement basis, and QA policy.
+- `placeholder_margins`: per-fillable-placeholder distance to the safe bottom.
+
+This layer makes footer/logo bands first-class. It avoids treating every ink
+pixel as content and gives future preflight/visual QA passes a stable contract
+to compare against.
+
+## Layer 4: Grid Layout Contracts
+
+`references/grid-layout-contracts.json` records reusable grid slots derived from
+fillable placeholder geometry. Each layout gets a 12-column / 6-row logical grid
+with a safe bottom and named slots such as `title`, `content`, `idx1`, or
+`idx2`.
+
+Use this layer for diagrams or freeform content that cannot be expressed by
+plain placeholder filling. Placeholder filling remains the default path.
+
+## Layer 5: Template Profile
+
+`references/template-profile.json` records what each layout is safe to do in a
+deliverable deck:
+
+- `role`: `content`, `image_text`, `image_only`, `contact_social`,
+  `guidance_only`, `guidance_or_blank`, or `locked_brand_visual`.
+- `deliverable_default`: whether normal generation should consider this layout.
+- `editability`: counts and field refs for fillable text and image slots.
+- `paragraph_policy`: field-level rules such as forbidding blank paragraphs in
+  body placeholders.
+- `identity_policy`: native identity/footer/logo layer detected from layout
+  safety contracts.
+- `risk_tags`: machine-readable warnings such as
+  `exclude-from-default-generation` or `requires-media-assets`.
+
+This layer is the v0.4 hardening bridge between template inspection and real
+deck generation. It prevents the compiler from treating blank layouts, guidance
+slides, or locked brand visuals as ordinary content layouts.
+
+## Layer 6: Fit / Preflight
 
 Run preflight before generation:
 
 ```bash
 python3 scripts/preflight.py deck-spec.json \
   --contracts references/layout-contracts.json \
-  --archetypes references/archetypes.json
+  --archetypes references/archetypes.json \
+  --profile references/template-profile.json
 ```
 
 Preflight fails on unknown layouts, unknown archetypes, typoed field keys,
 fields targeting non-fillable placeholders, missing required fields, and hard
-capacity overflow. Media placeholders such as picture slots remain in the
-contract for layout awareness but are not valid deck-spec `fields` unless the
-generator marks them fillable. It warns when copy exceeds the soft estimate but
-stays under the hard ratio. It writes:
+capacity overflow. It also fails when body fields contain blank paragraphs,
+because bullet-style placeholders render those as empty bullet paragraphs with
+large visual gaps. Media placeholders such as picture slots remain in the
+contract for layout awareness and are valid deck-spec `fields` when marked
+fillable. It warns when copy exceeds the soft estimate but stays under the hard
+ratio. It writes:
 
 - `<spec>.resolved.json`: generator-ready spec with archetypes expanded.
 - `<spec>.preflight-report.json`: PASS/FAIL/WARN findings with suggested edits.
 
-## Layer 4: Visual QA Rubric
+## Layer 7: Visual QA Rubric
 
 `references/qa-rubric.md` and `references/qa-rubric.json` define the human/agent
 visual inspection checklist: overlap, overflow, footer collision, contrast,
 wrapping, density, and repeated-element alignment.
 
-## Layer 5: Repair Loop
+## Layer 8: Brand Expression Review
+
+`references/brand-expression-rubric.md` and
+`references/brand-expression-rubric.json` define a brand-first rubric for
+judging the final PPT, not just the mechanics of generation. It scores:
+
+- brand consistency;
+- brand distinctiveness;
+- language design;
+- image-text relationship;
+- information rhythm;
+- editability and reuse.
+
+Run the evaluator after generation, validation, and render:
+
+```bash
+python3 scripts/evaluate_brand_expression.py deck-spec.resolved.json \
+  --profile references/template-profile.json \
+  --rubric references/brand-expression-rubric.json \
+  --generation-report out/deck.generation-report.json \
+  --render-dir out/deck_pages \
+  --out out/deck.brand-expression-eval.json
+```
+
+The v0.4 evaluator is deliberately semi-automatic. It gathers observable
+evidence and creates score slots. With `--render-dir` and Pillow available, it
+also records simple rendered-slide pixel statistics: luminance, contrast,
+dark/light ratios, red-pixel ratio, and color spread. These are evidence for
+triage, not final aesthetic judgment. The first closed loop is: evaluate final
+PPT -> diagnose weak brand expression -> decide whether the fix belongs in
+language editing, layout choice, image selection, or a new contract.
+
+## Layer 9: Repair Loop
 
 `scripts/repair_loop.py` orchestrates the pipeline:
 
 ```bash
-python3 scripts/repair_loop.py deck-spec.json --template templates/source.pptx
+python3 scripts/repair_loop.py deck-spec.json \
+  --template templates/source.pptx \
+  --profile references/template-profile.json
 ```
 
 It runs preflight, generation, validation, and optional render QA. It then

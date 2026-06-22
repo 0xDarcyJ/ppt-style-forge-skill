@@ -14,6 +14,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+export PYTHONIOENCODING=utf-8
 # Prefer python3, fall back to python (Windows). Override with $PYTHON.
 if [ -n "${PYTHON:-}" ]; then
   PY="$PYTHON"

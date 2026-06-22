@@ -1,0 +1,37 @@
+{
+  "contract_type": "layout-safety-contracts",
+  "template": "templates/source.pptx",
+  "slide_size": [13.333, 7.5],
+  "layouts": {
+    "Title and Content": {
+      "part": "ppt/slideLayouts/slideLayout2.xml",
+      "sample_slides": {
+        "count": 0,
+        "slides": []
+      },
+      "identity_band": {
+        "present": true,
+        "top_in": 6.951,
+        "bottom_in": 7.35,
+        "placeholders": [
+          {"key": "idx11", "idx": "11", "type": "ftr", "box_in": [3.417, 6.951, 3.167, 0.399]}
+        ]
+      },
+      "content_safety": {
+        "content_bottom_in": 6.7,
+        "bottom_limit_in": 6.951,
+        "bottom_margin_in": 0.251,
+        "basis": "placeholder-geometry",
+        "qa_policy": "contract-check"
+      },
+      "placeholder_margins": {
+        "body": {
+          "type": "body",
+          "idx": "1",
+          "bottom_in": 6.7,
+          "bottom_margin_in": 0.251
+        }
+      }
+    }
+  }
+}

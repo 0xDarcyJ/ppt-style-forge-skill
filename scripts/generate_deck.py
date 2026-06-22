@@ -31,7 +31,9 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import tempfile
 import zipfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from pptx import Presentation
@@ -42,6 +44,9 @@ from pptx_io import load_spec  # noqa: E402
 
 # Placeholder types that carry visible text and therefore MUST be filled.
 TEXT_PLACEHOLDER_TYPES = {"title", "body", "ctitle", "subtitle"}
+MEDIA_PLACEHOLDER_TYPES = {"pic"}
+REQUIRED_PLACEHOLDER_TYPES = TEXT_PLACEHOLDER_TYPES | MEDIA_PLACEHOLDER_TYPES
+P14_NS = "http://schemas.microsoft.com/office/powerpoint/2010/main"
 
 # python-pptx exposes placeholder type as an enum member name (CENTER_TITLE,
 # SUBTITLE, OBJECT, ...). OOXML and deck-specs use camelCase / lowercase names
@@ -54,6 +59,7 @@ _CANONICAL = {
     "SUBTITLE": "subtitle",
     "OBJECT": "body",      # a "body"/content placeholder is typed OBJECT in pptx
     "BODY": "body",
+    "PICTURE": "pic",
     # OOXML ph @type spellings -> canonical
     "CTR_TITLE": "ctitle",
     "CTR": "ctitle",
@@ -65,6 +71,7 @@ _OOXML_TO_ENUM = {
     "body": "OBJECT",
     "obj": "OBJECT",
     "objBody": "OBJECT",
+    "pic": "PICTURE",
 }
 
 
@@ -140,7 +147,7 @@ def _normalise_spec_key(key: str) -> str:
     return k  # leave as-is (e.g. an explicit idx key handled separately)
 
 
-def fill_slide(slide, fields: dict, slide_index: int) -> dict:
+def fill_slide(slide, fields: dict, slide_index: int, media_base_dir: Path | None = None) -> dict:
     """Fill a slide's placeholders from `fields`. Returns a per-slide report.
 
     Field keys are normalised, so 'title'/'Title'/'TITLE'/'ctrTitle' all match
@@ -148,7 +155,7 @@ def fill_slide(slide, fields: dict, slide_index: int) -> dict:
     'idx<N>'. Any required text placeholder (title/ctitle/subtitle/body) left
     empty is a hard error — pick a simpler layout instead.
     """
-    report = {"filled": {}, "unmatched_field_keys": [], "empty_required": [], "warnings": []}
+    report = {"filled": {}, "inserted_media": {}, "unmatched_field_keys": [], "empty_required": [], "warnings": []}
     placeholders = list(slide.placeholders)
 
     # Build lookup by canonical key and by idx. A canon key may map to MORE than
@@ -157,6 +164,8 @@ def fill_slide(slide, fields: dict, slide_index: int) -> dict:
     # and would silently fill every match with the same text.
     canon_to_phs: dict[str, list[object]] = {}
     by_idx: dict[int, object] = {}
+    consumed_signatures: set[tuple[str, object]] = set()
+
     for ph in placeholders:
         canon_to_phs.setdefault(_canonical_key(ph), []).append(ph)
         by_idx[ph.placeholder_format.idx] = ph
@@ -173,17 +182,26 @@ def fill_slide(slide, fields: dict, slide_index: int) -> dict:
     for ph in placeholders:
         canon = _canonical_key(ph)
         idx = ph.placeholder_format.idx
-        is_text_required = canon in TEXT_PLACEHOLDER_TYPES
+        is_required = canon in REQUIRED_PLACEHOLDER_TYPES
         match = None
         if ("canon", canon) in norm_fields:
             match = ("canon", canon)
         elif ("idx", idx) in norm_fields:
             match = ("idx", idx)
         if match is not None:
+            consumed_signatures.add(match)
             value = norm_fields[match]
-            if hasattr(ph, "text"):
+            if canon in MEDIA_PLACEHOLDER_TYPES:
+                image_path = _resolve_media_path(value, media_base_dir)
+                if image_path is None:
+                    raise ValueError(
+                        f"slide {slide_index}: media path for {canon}#{idx} not found: {value!r}"
+                    )
+                _insert_picture(ph, image_path)
+                report["inserted_media"][f"{canon}#{idx}"] = str(image_path)
+            elif hasattr(ph, "text"):
                 ph.text = value
-            report["filled"][f"{canon}#{idx}"] = value[:80]
+                report["filled"][f"{canon}#{idx}"] = value[:80]
             # Warn if a bare canon key matched several placeholders — they all
             # got the same text, which is almost never intended. Use idx<N>.
             if match[0] == "canon" and len(canon_to_phs[canon]) > 1:
@@ -193,19 +211,13 @@ def fill_slide(slide, fields: dict, slide_index: int) -> dict:
                      f"if they should differ.")
                 if w not in report["warnings"]:
                     report["warnings"].append(w)
-        elif is_text_required:
+        elif is_required:
             report["empty_required"].append(f"{canon}#{idx}")
 
     # Track which field keys actually matched a placeholder, so the report can
     # flag typos (e.g. a field key that targets a placeholder this layout lacks).
-    consumed_signatures: set[tuple[str, object]] = set()
-    for ph in placeholders:
-        canon = _canonical_key(ph)
-        idx = ph.placeholder_format.idx
-        if ("canon", canon) in norm_fields:
-            consumed_signatures.add(("canon", canon))
-        if ("idx", idx) in norm_fields:
-            consumed_signatures.add(("idx", idx))
+    # This is recorded during filling because picture insertion replaces the
+    # original placeholder object.
     for (sig, keyval) in norm_fields:
         if (sig, keyval) not in consumed_signatures:
             report["unmatched_field_keys"].append(
@@ -219,6 +231,27 @@ def fill_slide(slide, fields: dict, slide_index: int) -> dict:
             f"a simpler layout that has no such placeholder."
         )
     return report
+
+
+def _resolve_media_path(value: str, base_dir: Path | None) -> Path | None:
+    path = Path(str(value))
+    candidates = [path]
+    if not path.is_absolute() and base_dir is not None:
+        candidates.insert(0, base_dir / path)
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate.resolve()
+    return None
+
+
+def _insert_picture(placeholder, image_path: Path) -> None:
+    if hasattr(placeholder, "insert_picture"):
+        placeholder.insert_picture(str(image_path))
+        return
+    left, top, width, height = placeholder.left, placeholder.top, placeholder.width, placeholder.height
+    parent = placeholder._element.getparent()  # noqa: SLF001
+    parent.remove(placeholder._element)  # noqa: SLF001
+    placeholder.part.slide.shapes.add_picture(str(image_path), left, top, width, height)
 
 
 def _drop_slide(prs: Presentation, sld_id_el) -> None:
@@ -242,6 +275,54 @@ def _drop_slide(prs: Presentation, sld_id_el) -> None:
             # Older/newer python-pptx may hold parts differently; the rel drop
             # above already makes the part unreachable, which is the key fix.
             pass
+
+
+def strip_presentation_sections(pptx_path: Path) -> int:
+    """Remove template section metadata from a generated deck.
+
+    PowerPoint stores left-pane sections in `ppt/presentation.xml` under
+    p14:sectionLst. Loading a template, appending generated slides, and deleting
+    the template sample slides can leave those section records pointing at
+    deleted slide ids. They are not visible on-canvas, but PowerPoint still
+    shows them in the navigation pane as leaked template guidance.
+    """
+    section_tag = f"{{{P14_NS}}}sectionLst"
+    with zipfile.ZipFile(pptx_path, "r") as src:
+        try:
+            presentation_xml = src.read("ppt/presentation.xml")
+        except KeyError:
+            return 0
+        root = ET.fromstring(presentation_xml)
+        removed = _remove_child_elements(root, section_tag)
+        if not removed:
+            return 0
+        ET.register_namespace("p14", P14_NS)
+        updated = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+        entries = [
+            (info, updated if info.filename == "ppt/presentation.xml" else src.read(info.filename))
+            for info in src.infolist()
+        ]
+    with tempfile.NamedTemporaryFile(delete=False, dir=pptx_path.parent, suffix=".pptx") as tmp:
+        tmp_path = Path(tmp.name)
+    try:
+        with zipfile.ZipFile(tmp_path, "w") as dst:
+            for info, data in entries:
+                dst.writestr(info, data)
+        tmp_path.replace(pptx_path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+    return removed
+
+
+def _remove_child_elements(root: ET.Element, tag: str) -> int:
+    removed = 0
+    for parent in root.iter():
+        for child in list(parent):
+            if child.tag == tag:
+                parent.remove(child)
+                removed += 1
+    return removed
 
 
 # --- main -------------------------------------------------------------------
@@ -273,6 +354,7 @@ def main() -> int:
     original_count = len(prs.slides._sldIdLst)  # noqa: SLF001
 
     generated_reports = []
+    spec_base = args.spec.parent
     for n, slide_spec in enumerate(spec["slides"], start=1):
         name = slide_spec.get("layout")
         if not name:
@@ -281,7 +363,7 @@ def main() -> int:
             raise SystemExit(f"ABORT: slide {n}: layout {name!r} not found in template")
         slide = prs.slides.add_slide(layouts[name])
         try:
-            r = fill_slide(slide, slide_spec.get("fields", {}) or {}, n)
+            r = fill_slide(slide, slide_spec.get("fields", {}) or {}, n, spec_base)
         except ValueError as e:
             raise SystemExit(f"ABORT: {e}")
         r["slide"] = n
@@ -300,11 +382,13 @@ def main() -> int:
     out_path = args.out or (Path(spec_output) if spec_output else Path("out") / f"{args.spec.stem}.pptx")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(out_path))
+    removed_sections = strip_presentation_sections(out_path)
 
     report = {
         "template": str(args.template),
         "output": str(out_path),
         "slide_count": len(generated_reports),
+        "removed_template_sections": removed_sections,
         "slides": generated_reports,
     }
     report_path = out_path.with_suffix(".generation-report.json")

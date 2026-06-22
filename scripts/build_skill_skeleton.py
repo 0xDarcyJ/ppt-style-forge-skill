@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Compatibility shim for the v0.3 skill compiler.
+"""Compatibility shim for the v0.4 skill compiler.
 
 For a self-contained compiled skill, use:
 
     python3 scripts/compile_skill.py template.pptx --brand "Brand" --out out/
 
 This legacy entrypoint still creates a documentation skeleton, but the generated
-`scripts/README.md` now states the correct v0.3 model: compiled skills ship
+`scripts/README.md` now states the correct compiler model: compiled skills ship
 their own runtime instead of reusing the parent forge checkout.
 """
 from __future__ import annotations

@@ -5,9 +5,9 @@ book into a reusable, self-contained PPT generation style skill.
 
 It captures a repeatable workflow for building brand-native PowerPoint
 generators: compile the template into a brand skill, derive layout contracts and
-archetypes, add brand rules, package runtime scripts and reference assets, then
-preflight, generate, validate, render, and repair decks inside the compiled
-skill.
+archetypes, derive layout safety, grid, and template-profile contracts, add
+brand rules, package runtime scripts and reference assets, then preflight,
+generate, validate, render, and repair decks inside the compiled skill.
 
 ## What it is for
 
@@ -57,7 +57,8 @@ python3 scripts/extract_pptx_inventory.py templates/source.pptx > references/tem
 #    Preflight resolves archetype -> layout and checks field fit.
 python3 scripts/preflight.py examples/deck-spec.json \
   --contracts references/layout-contracts.json \
-  --archetypes references/archetypes.json
+  --archetypes references/archetypes.json \
+  --profile references/template-profile.json
 
 # 5. Generate from the resolved spec + template.
 python3 scripts/generate_deck.py examples/deck-spec.resolved.json \
@@ -80,7 +81,9 @@ Use `scripts/repair_loop.py` inside the compiled skill to aggregate preflight,
 generation, validation, and render findings into ranked suggested spec edits:
 
 ```bash
-python3 scripts/repair_loop.py examples/deck-spec.json --template templates/source.pptx
+python3 scripts/repair_loop.py examples/deck-spec.json \
+  --template templates/source.pptx \
+  --profile references/template-profile.json
 ```
 
 > **About the two example specs:** `input-spec.example.yaml` describes the
@@ -95,14 +98,22 @@ workflow and the Scripts quick-reference table.
 
 ## Design compiler layer
 
-Compiled brand skills carry five design-compiler artifacts:
+Compiled brand skills carry nine design-compiler artifacts:
 
 - `references/layout-contracts.json`: real template layouts, placeholders,
   geometry, required fields, and soft capacity estimates.
 - `references/archetypes.json`: author-friendly slide patterns mapped to real
   layout names.
+- `references/layout-safety-contracts.json`: identity-band, safe-bottom,
+  sample-coverage, and bottom-margin rules for each layout.
+- `references/grid-layout-contracts.json`: reusable placeholder-derived grid
+  slots for diagram/freeform content that still obeys template-safe regions.
+- `references/template-profile.json`: layout role, deliverability, editability,
+  paragraph policy, identity policy, and risk tags for choosing safe layouts.
+- `references/brand-expression-rubric.md` and `.json`: brand-first evaluation
+  dimensions for judging final PPT expression quality after render.
 - `scripts/preflight.py`: static field, archetype, and fit checks before
-  generation.
+  generation, including blank-paragraph checks for body placeholders.
 - `references/qa-rubric.md` and `references/qa-rubric.json`: severity-tagged
   visual QA rules.
 - `scripts/repair_loop.py`: diagnosis orchestration with concrete suggested
@@ -121,10 +132,12 @@ blocked, proving it is truly stdlib-only):
 bash tests/smoke_test.sh
 ```
 
-The v0.3 compiler regression test compiles a self-contained skill, verifies the
+The v0.4 compiler regression test compiles a self-contained skill, verifies the
 bundled scripts and design-compiler artifacts, checks archetype resolution and
-preflight fit failures, runs the copied generator/validator from inside the
-compiled skill, and checks repair-loop suggested edits:
+preflight fit failures, rejects blank body paragraphs, runs the copied
+generator/validator from inside the compiled skill, creates a brand-expression
+review scaffold with rendered-slide visual features, and checks repair-loop
+suggested edits:
 
 ```bash
 bash tests/compiler_test.sh

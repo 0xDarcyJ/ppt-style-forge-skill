@@ -22,6 +22,8 @@ def main() -> int:
     parser.add_argument("--template", type=Path, required=True, help="source template .pptx")
     parser.add_argument("--contracts", type=Path, default=Path("references/layout-contracts.json"))
     parser.add_argument("--archetypes", type=Path, default=Path("references/archetypes.json"))
+    parser.add_argument("--profile", type=Path, default=None,
+                        help="optional template-profile.json passed through to preflight")
     parser.add_argument("--out", type=Path, default=None, help="generated deck path")
     parser.add_argument("--work-dir", type=Path, default=None, help="directory for intermediate reports")
     parser.add_argument("--diagnosis", type=Path, default=None, help="diagnosis JSON path")
@@ -62,6 +64,8 @@ def main() -> int:
         "--hard-ratio",
         str(args.hard_ratio),
     ]
+    if args.profile:
+        preflight_cmd.extend(["--profile", str(args.profile)])
     preflight_result = _run(preflight_cmd)
     commands.append({"step": "preflight", "iteration": iteration, **preflight_result})
     findings.extend(_diagnose_preflight(_read_json(preflight_report)))
@@ -118,6 +122,7 @@ def main() -> int:
         "status": status,
         "spec": str(args.spec),
         "template": str(args.template),
+        "profile": str(args.profile) if args.profile else None,
         "resolved_spec": str(resolved_path),
         "deck": str(deck_path),
         "max_iters": args.max_iters,
@@ -260,6 +265,10 @@ def _suggest_for_preflight(finding: dict) -> str:
         return "Add the required field to the slide spec or choose a simpler layout."
     if code == "unknown-field":
         return "Rename the field to a placeholder key in layout-contracts.json."
+    if code == "blank-paragraph":
+        return "Remove blank lines inside the body field, or split content across separate placeholders or slides."
+    if code == "non-deliverable-layout":
+        return "Choose a deliverable layout from references/template-profile.json, or set allow_non_deliverable only for intentional guidance/archive slides."
     return "Edit the deck-spec and rerun repair_loop.py."
 
 

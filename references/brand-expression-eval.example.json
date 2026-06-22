@@ -1,0 +1,49 @@
+{
+  "contract_type": "brand-expression-evaluation",
+  "status": "NEEDS_REVIEW",
+  "scoring": {
+    "scale": {
+      "min": 1,
+      "max": 5
+    }
+  },
+  "dimensions": [
+    {
+      "id": "brand_consistency",
+      "score": null,
+      "evidence": [],
+      "notes": ""
+    },
+    {
+      "id": "brand_distinctiveness",
+      "score": null,
+      "evidence": [],
+      "notes": ""
+    },
+    {
+      "id": "language_design",
+      "score": null,
+      "evidence": [],
+      "notes": ""
+    },
+    {
+      "id": "image_text_relationship",
+      "score": null,
+      "evidence": [],
+      "notes": ""
+    },
+    {
+      "id": "information_rhythm",
+      "score": null,
+      "evidence": [],
+      "notes": ""
+    },
+    {
+      "id": "editability_reuse",
+      "score": null,
+      "evidence": [],
+      "notes": ""
+    }
+  ],
+  "slides": []
+}

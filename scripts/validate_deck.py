@@ -41,6 +41,7 @@ _SAMPLE_TEXT_MARKERS = (
     "click to add text",
     "click to add title",
 )
+P14_NS = "http://schemas.microsoft.com/office/powerpoint/2010/main"
 
 
 # --- deep scans over slide XML ----------------------------------------------
@@ -121,6 +122,7 @@ def validate(deck: Path, template: Path | None, spec: dict | None) -> Result:
         # Deep scans that touch the zip — must run while zf is open.
         has_footer_identity = _has_footer_identity(zf)
         empty_graphics = _empty_graphics(zf)
+        stale_sections = _stale_sections(zf)
         master_count = sum(1 for n in names if re.match(r"ppt/slideMasters/slideMaster\d+\.xml$", n))
 
     # Template baseline (if supplied)
@@ -159,11 +161,18 @@ def validate(deck: Path, template: Path | None, spec: dict | None) -> Result:
 
     # --- P0-5: no empty visible text/title placeholders -----------------------
     empty = []
+    empty_media = []
     for i, phs in enumerate(per_slide_ph, 1):
         for ph in phs:
             if ph["ph_type"] in ("title", "ctrTitle", "subTitle", "body") and not ph["text"]:
                 empty.append(f"slide{i}:{ph['ph_type']}#{ph['ph_idx']}")
-    r.add(not empty, "5", f"no empty visible text placeholders; empty={empty}")
+            if ph["ph_type"] == "pic":
+                empty_media.append(f"slide{i}:pic#{ph['ph_idx']}")
+    r.add(
+        not empty and not empty_media,
+        "5",
+        f"no empty visible text/media placeholders; empty={empty}, empty_media={empty_media}",
+    )
 
     # --- P0-6: no leftover sample text ----------------------------------------
     leaked = []
@@ -182,6 +191,8 @@ def validate(deck: Path, template: Path | None, spec: dict | None) -> Result:
               f"active slides {deck_active} == intended {intended}")
     else:
         r.warn("[P0 8] no spec supplied; slide-count check skipped")
+    r.add(not stale_sections, "8",
+          f"no stale presentation sections; stale_sections={stale_sections}")
 
     # --- P0-9: no off-brand colours -------------------------------------------
     # A colour is off-brand if it appears directly on a slide body but is in
@@ -286,6 +297,32 @@ def _empty_graphics(zf: zipfile.ZipFile) -> list[str]:
                 if resolved not in names:
                     bad.append(f"{part}: dangling chart rel {rid} -> {resolved} (part missing)")
     return bad
+
+
+def _stale_sections(zf: zipfile.ZipFile) -> list[str]:
+    """Return section records that point at deleted or non-active slide ids."""
+    try:
+        root = ET.fromstring(zf.read("ppt/presentation.xml"))
+    except KeyError:
+        return ["presentation.xml missing"]
+    active_ids = {
+        el.attrib.get("id")
+        for el in root.findall(".//p:sldId", pptx_io.NS)
+        if el.attrib.get("id")
+    }
+    ns = {"p14": P14_NS}
+    stale = []
+    for section in root.findall(".//p14:section", ns):
+        name = section.attrib.get("name", "")
+        refs = [
+            el.attrib.get("id")
+            for el in section.findall(".//p14:sldId", ns)
+            if el.attrib.get("id")
+        ]
+        missing = [ref for ref in refs if ref not in active_ids]
+        if missing:
+            stale.append(f"{name or '<unnamed>'}: stale slide ids={missing}")
+    return stale
 
 
 # --- main -------------------------------------------------------------------

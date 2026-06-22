@@ -20,6 +20,7 @@ RUNTIME_SCRIPTS = [
     "render_qa.py",
     "preflight.py",
     "repair_loop.py",
+    "evaluate_brand_expression.py",
     "compile_contracts.py",
 ]
 
@@ -40,6 +41,10 @@ layout contracts, validate the generated deck, and run visual QA.
 - `templates/` contains the PowerPoint source template.
 - `references/layout-contracts.json` is the machine contract for named layouts and placeholders.
 - `references/archetypes.json` maps common slide intents to real template layouts.
+- `references/layout-safety-contracts.json` defines identity-band, safe-bottom, and margin rules.
+- `references/grid-layout-contracts.json` defines reusable placeholder-derived grid slots.
+- `references/template-profile.json` classifies layout roles, editability, paragraph rules, and identity policy.
+- `references/brand-expression-rubric.md` and `.json` define the v0.4 brand-first expression review.
 - `references/style-analysis.md`, `layouts.md`, and `components.md` capture brand rules.
 - `references/qa-rubric.md` and `qa-rubric.json` define visual QA checks.
 - `references/quality-checklist.md` defines mechanical P0/P1/P2 gates.
@@ -49,15 +54,20 @@ layout contracts, validate the generated deck, and run visual QA.
 1. Choose a slide archetype or exact template layout for every slide.
 2. Author a deck-spec in `examples/` with `slides[].archetype` or `slides[].layout` and `fields`.
 3. Preflight and resolve archetypes:
-   `python3 scripts/preflight.py examples/sample-deck-spec.json --contracts references/layout-contracts.json --archetypes references/archetypes.json`
+   `python3 scripts/preflight.py examples/sample-deck-spec.json --contracts references/layout-contracts.json --archetypes references/archetypes.json --profile references/template-profile.json`
 4. Generate from the resolved spec:
    `python3 scripts/generate_deck.py examples/sample-deck-spec.resolved.json --template templates/{template_name} --out out/deck.pptx`
 5. Validate mechanically:
    `python3 scripts/validate_deck.py out/deck.pptx --spec examples/sample-deck-spec.resolved.json --template templates/{template_name}`
 6. Render and inspect visually:
    `python3 scripts/render_qa.py out/deck.pptx`
-7. Iterate by editing the deck-spec and rerunning the pipeline. Use
-   `python3 scripts/repair_loop.py examples/sample-deck-spec.json --template templates/{template_name}`
+7. Create a brand-expression review scaffold:
+   `python3 scripts/evaluate_brand_expression.py examples/sample-deck-spec.resolved.json --profile references/template-profile.json --rubric references/brand-expression-rubric.json --generation-report out/deck.generation-report.json --render-dir out/deck_pages --out out/deck.brand-expression-eval.json`
+   Add `--agent-score` for deterministic heuristic triage before human review.
+   With Pillow installed, `--render-dir` also records simple rendered-slide
+   pixel statistics for evidence.
+8. Iterate by editing the deck-spec and rerunning the pipeline. Use
+   `python3 scripts/repair_loop.py examples/sample-deck-spec.json --template templates/{template_name} --profile references/template-profile.json`
    to aggregate failures into suggested spec edits.
 
 ## Non-negotiables
@@ -77,7 +87,10 @@ SKELETON_FILES = {
     "references/components.md": "# Components\n\nDocument typography, footer/logo band, charts, tables, images, icons, and diagrams.\n",
     "references/quality-checklist.md": (
         "# Quality Checklist\n\n"
-        "Use the bundled mechanical checks and `references/qa-rubric.md` as the starting point.\n"
+        "Use the bundled mechanical checks, `references/layout-safety-contracts.json`, "
+        "`references/grid-layout-contracts.json`, `references/template-profile.json`, "
+        "`references/brand-expression-rubric.md`, and `references/qa-rubric.md` "
+        "as the starting point.\n"
     ),
     "references/color-tokens.json": "{}\n",
     "examples/sample-deck-spec.json": (
@@ -101,6 +114,7 @@ SKELETON_FILES = {
         "- `validate_deck.py` - mechanical checks vs template (stdlib)\n"
         "- `render_qa.py` - .pptx -> per-slide PNG/PDF render if a renderer is available\n"
         "- `repair_loop.py` - runs preflight/generate/validate/render and emits suggested edits\n"
+        "- `evaluate_brand_expression.py` - creates a brand-first expression review scaffold; optional Pillow reads rendered-slide pixel statistics\n"
         "- `compile_contracts.py` - rebuilds layout contracts from a template (stdlib)\n"
         "- `extract_pptx_inventory.py` - read-only template inventory (stdlib)\n"
         "- `pptx_io.py` - shared OOXML parse helpers (stdlib)\n"
@@ -116,12 +130,21 @@ def compile_skill(template: Path, out_dir: Path, brand: str, name: str | None = 
     template_dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(template, template_dest)
 
-    contracts, archetypes = compile_contracts.build_contracts(template_dest, f"templates/{template.name}")
+    contracts, archetypes, safety, grids, profile = compile_contracts.build_all_contracts(
+        template_dest,
+        f"templates/{template.name}",
+    )
     compile_contracts.write_json(root / "references/layout-contracts.json", contracts)
     compile_contracts.write_json(root / "references/archetypes.json", archetypes)
+    compile_contracts.write_json(root / "references/layout-safety-contracts.json", safety)
+    compile_contracts.write_json(root / "references/grid-layout-contracts.json", grids)
+    compile_contracts.write_json(root / "references/template-profile.json", profile)
     _copy_reference("qa-rubric.md", root)
     _copy_reference("qa-rubric.json", root)
     _copy_reference("design-compiler.md", root)
+    _copy_reference("brand-expression-rubric.md", root)
+    _copy_reference("brand-expression-rubric.json", root)
+    _copy_reference("brand-expression-eval.example.json", root)
 
     manifest = {
         "skill": str(root),
@@ -130,6 +153,12 @@ def compile_skill(template: Path, out_dir: Path, brand: str, name: str | None = 
         "references": [
             "references/layout-contracts.json",
             "references/archetypes.json",
+            "references/layout-safety-contracts.json",
+            "references/grid-layout-contracts.json",
+            "references/template-profile.json",
+            "references/brand-expression-rubric.md",
+            "references/brand-expression-rubric.json",
+            "references/brand-expression-eval.example.json",
             "references/qa-rubric.md",
             "references/qa-rubric.json",
             "references/design-compiler.md",

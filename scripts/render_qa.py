@@ -110,6 +110,26 @@ def _pdf_to_png(pdftoppm: str, pdf: Path, out_dir: Path, dpi: int = 110) -> int:
     return count
 
 
+def _prepare_output_dir(out_dir: Path, fmt: str = "png") -> list[Path]:
+    """Remove stale render outputs that can collide with a fresh export.
+
+    PowerPoint and pdftoppm emit localized or prefixed page images and this
+    script normalises them to slide<N>.png. Reusing an output directory can
+    therefore fail when an old normalised slide<N>.png already exists. Remove
+    only page-like generated files (PNG files containing a page number), leaving
+    unrelated notes or assets in place.
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
+    removed: list[Path] = []
+    if fmt != "png":
+        return removed
+    for path in out_dir.iterdir():
+        if path.is_file() and path.suffix.lower() == ".png" and _slide_number(path) > 0:
+            path.unlink()
+            removed.append(path)
+    return removed
+
+
 def render_with_soffice(exe: str, deck: Path, out_dir: Path, fmt: str) -> bool:
     """Render via LibreOffice. PNG goes deck->PDF->pdftoppm; PDF is direct.
 
@@ -165,6 +185,11 @@ def render_with_powerpoint(deck: Path, out_dir: Path, fmt: str) -> bool:
         pres = ppt.Presentations.Open(str(deck.resolve()), WithWindow=False)
         # SaveAs PNG dumps one image per slide into the folder.
         pres.SaveAs(str(out_dir.resolve()), fmt_code)
+        if not list(out_dir.glob("*.png")) and not list(out_dir.glob("*.PNG")):
+            # Some Office builds return success from SaveAs-as-PNG but emit no
+            # files. Exporting slide-by-slide is slower but much more reliable.
+            for i, slide in enumerate(pres.Slides, start=1):
+                slide.Export(str((out_dir / f"slide{i}.png").resolve()), "PNG")
         pres.Close()
     finally:
         ppt.Quit()
@@ -206,6 +231,7 @@ def main() -> int:
         return 2
 
     out_dir = args.out or args.deck.parent / (args.deck.stem + "_pages")
+    _prepare_output_dir(out_dir, args.format)
 
     print(f"render QA: {args.deck}")
 
